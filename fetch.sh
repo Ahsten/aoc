@@ -9,7 +9,7 @@ YEAR="$1"
 DAY="$2"
 
 COOKIE_FILE="$HOME/.config/aoc/session.cookie"
-OUTDIR="input/${YEAR}"
+OUTDIR="${YEAR}/input/"
 OUTFILE="${OUTDIR}/day$(printf "%02d" "$DAY").txt"
 
 mkdir -p "$OUTDIR"
