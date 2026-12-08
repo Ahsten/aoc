@@ -8,6 +8,8 @@ const Tree = struct {
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
+    defer arena.deinit();
+
     const result = try part1(input_file, arena);
     std.debug.print("Number of squares: {d}\n", .{result});
 }
@@ -36,21 +38,18 @@ fn part1(input: []const u8, arena: std.mem.Allocator) !usize {
     }
 
     var lines: std.ArrayList([]const u8) = .empty;
+    defer lines.deinit(arena);
 
-    var width: i64 = 0;
     var height: i64 = 0;
     var lines_itr = std.mem.tokenizeScalar(u8, input, '\n');
     while (lines_itr.next()) |line| {
         try lines.append(arena, line);
         height += 1;
     }
-    width = @intCast(lines.items[0].len);
+    const width: i64 = @intCast(lines.items[0].len);
 
     var tree_itr = trees.keyIterator();
     var squares: usize = 0;
-
-    std.debug.print("Width: {d}\n", .{width});
-    std.debug.print("Height: {d}\n", .{height});
 
     while (tree_itr.next()) |tree| {
         var i: isize = 1;
@@ -68,7 +67,57 @@ fn part1(input: []const u8, arena: std.mem.Allocator) !usize {
     return squares;
 }
 
-test "1 square input" {
+fn part2(input: []const u8, arena: std.mem.Allocator) !usize {
+    var trees = std.AutoHashMap(Tree, void).init(arena);
+    defer trees.deinit();
+
+    var cur_x: isize = 0;
+    var cur_y: isize = 0;
+
+    for (input) |char| {
+        if (char != '#' and char != '.') {
+            if (char == '\n') {
+                cur_x = 0;
+                cur_y += 1;
+            }
+            continue;
+        }
+
+        if (char == '#') {
+            try trees.put(.{ .x = cur_x, .y = cur_y }, {});
+        }
+
+        cur_x += 1;
+    }
+
+    var tree_itr = trees.keyIterator();
+    var tree2_itr = trees.keyIterator();
+    var squares: usize = 0;
+
+    while (tree_itr.next()) |tree| {
+        const x: i64 = tree.x;
+        const y: i64 = tree.y;
+        while (tree2_itr.next()) |_tree| {
+            const _x: i64 = _tree.x;
+            const _y: i64 = _tree.y;
+
+            if (_x >= x and _y > y) {
+                const xOffset = @divTrunc((_y - y) - (_x - x), 2);
+                const yOffset = @divTrunc((_y - y) + (_x - x), 2);
+
+                if (trees.contains(.{ .x = x - xOffset, .y = y + yOffset }) and
+                    trees.contains(.{ .x = _x + xOffset, .y = _y - yOffset }))
+                {
+                    squares += 1;
+                }
+            }
+        }
+    }
+
+    return squares;
+}
+
+test "square input" {
     const allocator = std.testing.allocator;
     const input2 =
         \\#####
@@ -79,4 +128,19 @@ test "1 square input" {
     ;
     const result = try part1(input2, allocator);
     try std.testing.expectEqual(30, result);
+}
+
+test "shifted square input" {
+    const allocator = std.testing.allocator;
+    const input2 =
+        \\#######
+        \\#######
+        \\#######
+        \\#######
+        \\#######
+        \\#######
+        \\#######
+    ;
+    const result = try part2(input2, allocator);
+    try std.testing.expectEqual(196, result);
 }
